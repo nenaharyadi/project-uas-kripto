@@ -1,0 +1,1282 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RSA — Praktikum Kriptografi</title>
+    <link rel="preconnect" href="https://api.fontshare.com" crossorigin />
+    <link
+      href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <!-- ==================== WELCOME SCREEN (SIMPLE NEO-BRUTALISM) ==================== -->
+    <section id="welcomeScreen" class="welcome-screen">
+      <div class="nb-simple-card">
+        <div class="nb-simple-topbar">
+          <span class="nb-brand-badge">&lt;/&gt; RSA CRYPTO LAB</span>
+          <span class="nb-simple-tag">PRAKTIKUM KRIPTOGRAFI &middot; 2026</span>
+        </div>
+
+        <div class="nb-simple-body">
+          <h1 class="nb-simple-title">
+            Algoritma Kriptografi RSA
+          </h1>
+
+          <p class="nb-simple-desc">
+            Eksplorasi pembangkitan kunci prima, enkripsi multi-mode (Textbook, PKCS#1 v1.5, OAEP), tanda tangan digital, hingga simulasi serangan menggunakan <strong>Pure BigInt</strong>.
+          </p>
+
+          <div class="nb-simple-formula">
+            <span>c = m<sup>e</sup> mod n</span>
+            <span class="nb-sep">&bull;</span>
+            <span>m = c<sup>d</sup> mod n</span>
+          </div>
+
+          <div class="nb-simple-actions">
+            <button type="button" id="enterAppBtn" class="btn btn-lime btn-lg">
+              Mulai Praktikum &rarr;
+            </button>
+            <button type="button" id="enterRfcBtn" class="btn btn-white btn-lg">
+              Mode RFC 1024-bit
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MAIN APPLICATION ==================== -->
+    <div id="appShell" class="app-shell hidden">
+      <header class="navbar">
+        <div class="container nav-inner">
+          <div class="nav-brand-group">
+            <span class="nav-badge-lime">&lt;/&gt; RSA LAB</span>
+            <div>
+              <h1 class="app-title">IMPLEMENTASI ALGORITMA RSA</h1>
+              <p class="app-subtitle">
+                Praktikum Kriptografi &middot; Pure BigInt (Tanpa Library Instan)
+              </p>
+            </div>
+          </div>
+
+          <div class="nav-right">
+            <div class="key-pill" id="globalKeyStatus" title="Status kunci aktif">
+              <span class="dot"></span>
+              <span id="globalKeyLabel">Memuat kunci...</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-lime" id="quickClassicBtn">
+              Klasik (61, 53)
+            </button>
+            <button type="button" class="btn btn-sm btn-pink" id="quickRfcBtn">
+              RFC 1024-bit
+            </button>
+            <button type="button" class="btn btn-sm btn-purple" id="quickGuideBtn" title="Buka panduan penggunaan web">
+              Panduan
+            </button>
+            <button type="button" class="btn btn-sm" id="backToWelcomeBtn" title="Kembali ke halaman depan">
+              Home
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="container app-layout">
+        <!-- ==================== SIDEBAR NAVIGATION ==================== -->
+        <aside class="sidebar" aria-label="Navigasi Modul RSA">
+          <div class="sidebar-card">
+            <div class="sidebar-title">MENU PRAKTIKUM &rarr;</div>
+            <nav class="sidebar-nav" role="tablist">
+              <button type="button" class="tab active" data-tab="keys">
+                <span class="tab-num">1</span>
+                <span class="tab-label">Pembangkitan Kunci</span>
+              </button>
+              <button type="button" class="tab" data-tab="cipher">
+                <span class="tab-num">2</span>
+                <span class="tab-label">Enkripsi, Dekripsi &amp; Trace</span>
+              </button>
+              <button type="button" class="tab" data-tab="signature">
+                <span class="tab-num">3</span>
+                <span class="tab-label">Digital Signature</span>
+              </button>
+              <button type="button" class="tab" data-tab="vectors">
+                <span class="tab-num">4</span>
+                <span class="tab-label">Test Vector &amp; Uji Keamanan</span>
+              </button>
+              <button type="button" class="tab" data-tab="guide">
+                <span class="tab-num">5</span>
+                <span class="tab-label">Panduan Penggunaan</span>
+              </button>
+            </nav>
+          </div>
+
+          <div class="sidebar-promo">
+            <div class="sidebar-promo-title">PURE BIGINT ENGINE</div>
+            <p class="sidebar-promo-text">
+              Seluruh operasi modular, prima, SHA-256, dan padding dijalankan deterministik di browser.
+            </p>
+          </div>
+        </aside>
+
+        <!-- ==================== MAIN CONTENT ==================== -->
+        <main class="main-content">
+          <div id="toast" class="toast"></div>
+
+          <!-- ==================== TAB 1: PEMBANGKITAN KUNCI ==================== -->
+          <section class="tab-panel active" id="tab-keys">
+            <div class="grid-2">
+              <div class="stack">
+                <div class="box">
+                  <div class="box-header bg-lime">
+                    <h2>Generate Kunci Otomatis</h2>
+                    <span class="tag">Miller-Rabin + CSPRNG</span>
+                  </div>
+                  <div class="box-body">
+                    <div class="row-2">
+                      <div class="form-group">
+                        <label for="genBitsSelect">Ukuran Modulus (bit)</label>
+                        <select id="genBitsSelect" class="control">
+                          <option value="16">16-bit (Mini)</option>
+                          <option value="32">32-bit (UTF-8)</option>
+                          <option value="64">64-bit</option>
+                          <option value="256">256-bit (PKCS#1 v1.5)</option>
+                          <option value="512">512-bit</option>
+                          <option value="1024" selected>
+                            1024-bit (OAEP + Signature)
+                          </option>
+                        </select>
+                      </div>
+                      <div class="form-group">
+                        <label for="genESelect">Eksponen Publik (e)</label>
+                        <select id="genESelect" class="control mono">
+                          <option value="65537" selected>65537</option>
+                          <option value="17">17</option>
+                          <option value="3">3</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="actions">
+                      <button
+                        type="button"
+                        class="btn btn-primary"
+                        id="generateKeyBtn"
+                      >
+                        Generate Kunci
+                      </button>
+                      <span class="hint mono" id="genMetaInfo"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="box">
+                  <div class="box-header">
+                    <h2>Input Parameter Manual</h2>
+                    <div class="btn-group" id="keyInputModeSwitch">
+                      <button
+                        type="button"
+                        class="btn-seg active"
+                        data-keymode="primes"
+                      >
+                        p, q, e
+                      </button>
+                      <button type="button" class="btn-seg" data-keymode="raw">
+                        n, e, d
+                      </button>
+                    </div>
+                  </div>
+                  <div class="box-body">
+                    <div class="preset-row">
+                      <span class="hint">Preset:</span>
+                      <button
+                        type="button"
+                        class="btn btn-xs"
+                        data-preset="classic"
+                      >
+                        Klasik (61, 53, 17)
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-xs"
+                        data-preset="stallings"
+                      >
+                        Stallings (17, 11, 7)
+                      </button>
+                      <button type="button" class="btn btn-xs" data-preset="utf32">
+                        32-bit UTF-8
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-xs"
+                        data-preset="rfc1024"
+                      >
+                        RFC 1024-bit
+                      </button>
+                    </div>
+
+                    <div id="primesInputForm">
+                      <div class="form-group">
+                        <div class="label-row">
+                          <label for="inputP"
+                            >Prima <em>p</em> (Desimal atau 0xHex)</label
+                          >
+                          <span class="status-text mono" id="livePStatus"></span>
+                        </div>
+                        <textarea
+                          id="inputP"
+                          class="control mono"
+                          rows="2"
+                          spellcheck="false"
+                        ></textarea>
+                      </div>
+
+                      <div class="form-group">
+                        <div class="label-row">
+                          <label for="inputQ"
+                            >Prima <em>q</em> (Desimal atau 0xHex)</label
+                          >
+                          <span class="status-text mono" id="liveQStatus"></span>
+                        </div>
+                        <textarea
+                          id="inputQ"
+                          class="control mono"
+                          rows="2"
+                          spellcheck="false"
+                        ></textarea>
+                      </div>
+
+                      <div class="form-group">
+                        <div class="label-row">
+                          <label for="inputE"
+                            >Eksponen Publik <em>e</em> (gcd(e, &phi;(n)) =
+                            1)</label
+                          >
+                          <span class="status-text mono" id="liveEStatus"></span>
+                        </div>
+                        <input
+                          type="text"
+                          id="inputE"
+                          class="control mono"
+                          spellcheck="false"
+                        />
+                      </div>
+                    </div>
+
+                    <div id="rawInputForm" class="hidden">
+                      <div class="form-group">
+                        <label for="inputRawN">Modulus <em>n</em></label>
+                        <textarea
+                          id="inputRawN"
+                          class="control mono"
+                          rows="2"
+                          spellcheck="false"
+                        ></textarea>
+                      </div>
+                      <div class="form-group">
+                        <label for="inputRawE">Eksponen Publik <em>e</em></label>
+                        <input
+                          type="text"
+                          id="inputRawE"
+                          class="control mono"
+                          spellcheck="false"
+                        />
+                      </div>
+                      <div class="form-group">
+                        <label for="inputRawD"
+                          >Eksponen Privat <em>d</em> (opsional)</label
+                        >
+                        <textarea
+                          id="inputRawD"
+                          class="control mono"
+                          rows="2"
+                          spellcheck="false"
+                        ></textarea>
+                      </div>
+                    </div>
+
+                    <div id="keyErrorBox" class="msg msg-error hidden"></div>
+
+                    <div class="actions">
+                      <button
+                        type="button"
+                        class="btn btn-primary"
+                        id="applyKeyBtn"
+                      >
+                        Hitung &amp; Gunakan Kunci
+                      </button>
+                      <button type="button" class="btn" id="exportKeyBtn">
+                        Salin JSON
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="stack">
+                <div class="box">
+                  <div class="box-header bg-pink">
+                    <h2>Hasil Parameter Kunci</h2>
+                    <div class="btn-group" id="keyRadixSwitch">
+                      <button
+                        type="button"
+                        class="btn-seg active"
+                        data-radix="auto"
+                      >
+                        Auto
+                      </button>
+                      <button type="button" class="btn-seg" data-radix="dec">
+                        Desimal
+                      </button>
+                      <button type="button" class="btn-seg" data-radix="hex">
+                        Hex
+                      </button>
+                    </div>
+                  </div>
+                  <div class="box-body">
+                    <div class="stats-row mono">
+                      <div>
+                        <span>Ukuran:</span> <strong id="outKeyBits">—</strong>
+                      </div>
+                      <div>
+                        <span>Blok (k):</span> <strong id="outKeyBytes">—</strong>
+                      </div>
+                      <div>
+                        <span>e&middot;d mod &phi;:</span>
+                        <strong id="outKeyVerify">—</strong>
+                      </div>
+                    </div>
+
+                    <div class="param-list">
+                      <div class="param-item">
+                        <div class="param-head">
+                          <span>Modulus <code>n = p &times; q</code></span>
+                          <button
+                            type="button"
+                            class="link-btn"
+                            data-copy-target="outN"
+                          >
+                            Salin
+                          </button>
+                        </div>
+                        <div class="param-val mono" id="outN">—</div>
+                      </div>
+                      <div class="param-item">
+                        <div class="param-head">
+                          <span>Eksponen Publik <code>e</code></span>
+                          <button
+                            type="button"
+                            class="link-btn"
+                            data-copy-target="outE"
+                          >
+                            Salin
+                          </button>
+                        </div>
+                        <div class="param-val mono" id="outE">—</div>
+                      </div>
+                      <div class="param-item">
+                        <div class="param-head">
+                          <span
+                            >Totien Euler <code>&phi;(n) = (p-1)(q-1)</code></span
+                          >
+                          <button
+                            type="button"
+                            class="link-btn"
+                            data-copy-target="outPhi"
+                          >
+                            Salin
+                          </button>
+                        </div>
+                        <div class="param-val mono" id="outPhi">—</div>
+                      </div>
+                      <div class="param-item">
+                        <div class="param-head">
+                          <span
+                            >Eksponen Privat
+                            <code>d = e<sup>-1</sup> mod &phi;(n)</code></span
+                          >
+                          <button
+                            type="button"
+                            class="link-btn"
+                            data-copy-target="outD"
+                          >
+                            Salin
+                          </button>
+                        </div>
+                        <div class="param-val mono" id="outD">—</div>
+                      </div>
+                      <div class="param-item">
+                        <div class="param-head">
+                          <span
+                            >Parameter CRT (<code
+                              >d<sub>p</sub>, d<sub>q</sub>, q<sub>inv</sub></code
+                            >)</span
+                          >
+                        </div>
+                        <div class="param-val mono" id="outCrt">—</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="box">
+                  <div class="box-header">
+                    <h2>Trace Extended Euclidean Algorithm (Mencari <em>d</em>)</h2>
+                  </div>
+                  <div class="box-body">
+                    <div class="table-scroll">
+                      <table class="tbl mono" id="eeaTable">
+                        <thead>
+                          <tr>
+                            <th>Step</th>
+                            <th>q</th>
+                            <th>r (Sisa)</th>
+                            <th>s (Koef. e)</th>
+                            <th>t (Koef. &phi;)</th>
+                          </tr>
+                        </thead>
+                        <tbody></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== TAB 2: ENKRIPSI, DEKRIPSI & TRACE ==================== -->
+          <section class="tab-panel" id="tab-cipher">
+            <div class="box mb-16">
+              <div class="box-body compact">
+                <div class="mode-strip" id="cipherModeBar">
+                  <label class="mode-radio active" data-mode="textbook-int">
+                    <input
+                      type="radio"
+                      name="cipherMode"
+                      value="textbook-int"
+                      checked
+                    />
+                    <div>
+                      <strong>Textbook Integer</strong>
+                      <span>c = m<sup>e</sup> mod n (tanpa padding)</span>
+                    </div>
+                  </label>
+                  <label class="mode-radio" data-mode="textbook-utf8">
+                    <input type="radio" name="cipherMode" value="textbook-utf8" />
+                    <div>
+                      <strong>Textbook UTF-8</strong>
+                      <span>Multi-blok byte OS2IP</span>
+                    </div>
+                  </label>
+                  <label class="mode-radio" data-mode="pkcs1-v15">
+                    <input type="radio" name="cipherMode" value="pkcs1-v15" />
+                    <div>
+                      <strong>PKCS#1 v1.5</strong>
+                      <span>Padding 00 || 02 || PS || 00 || M</span>
+                    </div>
+                  </label>
+                  <label class="mode-radio" data-mode="oaep-sha256">
+                    <input type="radio" name="cipherMode" value="oaep-sha256" />
+                    <div>
+                      <strong>OAEP SHA-256</strong>
+                      <span>RFC 8017 + MGF1-SHA256</span>
+                    </div>
+                  </label>
+                </div>
+                <div id="modeCompatAlert" class="msg msg-warn hidden"></div>
+              </div>
+            </div>
+
+            <div class="grid-2 mb-16">
+              <!-- Enkripsi -->
+              <div class="box">
+                <div class="box-header bg-lime">
+                  <h2>Enkripsi &mdash; Kunci Publik <code>(n, e)</code></h2>
+                  <span class="hint mono" id="encCapBadge"></span>
+                </div>
+                <div class="box-body">
+                  <div class="form-group">
+                    <div class="label-row">
+                      <label for="plaintextInput" id="plaintextLabel"
+                        >Plainteks</label
+                      >
+                      <span class="hint mono" id="plaintextStats">0 byte</span>
+                    </div>
+                    <textarea
+                      id="plaintextInput"
+                      class="control mono"
+                      rows="3"
+                      spellcheck="false"
+                    ></textarea>
+                  </div>
+
+                  <details class="details-box" id="encAdvancedBox">
+                    <summary>
+                      Parameter Opsional Padding (Label / Seed / PS Deterministik)
+                    </summary>
+                    <div class="details-body">
+                      <div class="form-group" id="oaepLabelField">
+                        <label for="oaepLabelInput">Label OAEP (opsional)</label>
+                        <input
+                          type="text"
+                          id="oaepLabelInput"
+                          class="control mono"
+                        />
+                      </div>
+                      <div class="form-group" id="fixedSeedField">
+                        <label for="fixedSeedInput"
+                          >Seed OAEP 32-byte Hex (opsional untuk test vector)</label
+                        >
+                        <input
+                          type="text"
+                          id="fixedSeedInput"
+                          class="control mono"
+                          spellcheck="false"
+                        />
+                      </div>
+                      <div class="form-group" id="fixedPsField">
+                        <label for="fixedPsInput"
+                          >Padding String PS Hex non-nol (opsional)</label
+                        >
+                        <input
+                          type="text"
+                          id="fixedPsInput"
+                          class="control mono"
+                          spellcheck="false"
+                        />
+                      </div>
+                    </div>
+                  </details>
+
+                  <div id="encErrorBox" class="msg msg-error hidden"></div>
+
+                  <div class="actions">
+                    <button type="button" class="btn btn-primary" id="encryptBtn">
+                      Enkripsi
+                    </button>
+                    <button type="button" class="btn" id="sendToDecryptBtn">
+                      Salin ke Dekripsi &rarr;
+                    </button>
+                  </div>
+
+                  <div class="result-section">
+                    <div class="label-row">
+                      <label
+                        >Cipherteks
+                        <span class="hint mono" id="encBlockCount"></span
+                      ></label>
+                      <div class="inline-tools">
+                        <div class="btn-group" id="encOutputFormatSwitch">
+                          <button
+                            type="button"
+                            class="btn-seg active"
+                            data-fmt="hex"
+                          >
+                            Hex
+                          </button>
+                          <button type="button" class="btn-seg" data-fmt="base64">
+                            Base64
+                          </button>
+                          <button type="button" class="btn-seg" data-fmt="decimal">
+                            Desimal
+                          </button>
+                        </div>
+                        <button type="button" class="link-btn" id="copyCipherBtn">
+                          Salin
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      id="cipherOutput"
+                      class="control output mono"
+                      rows="3"
+                      readonly
+                    ></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dekripsi -->
+              <div class="box">
+                <div class="box-header bg-pink">
+                  <h2>Dekripsi &mdash; Kunci Privat <code>(n, d)</code></h2>
+                  <div class="btn-group" id="decInputFormatSwitch">
+                    <button type="button" class="btn-seg active" data-fmt="hex">
+                      Hex
+                    </button>
+                    <button type="button" class="btn-seg" data-fmt="base64">
+                      Base64
+                    </button>
+                    <button type="button" class="btn-seg" data-fmt="decimal">
+                      Desimal
+                    </button>
+                  </div>
+                </div>
+                <div class="box-body">
+                  <div class="form-group">
+                    <div class="label-row">
+                      <label for="cipherInput">Cipherteks Masuk</label>
+                      <span class="hint mono" id="decFormatHint">Format: Hex</span>
+                    </div>
+                    <textarea
+                      id="cipherInput"
+                      class="control mono"
+                      rows="3"
+                      spellcheck="false"
+                    ></textarea>
+                  </div>
+
+                  <div id="decErrorBox" class="msg msg-error hidden"></div>
+
+                  <div class="actions">
+                    <button type="button" class="btn btn-primary" id="decryptBtn">
+                      Dekripsi
+                    </button>
+                    <span class="status-pill mono" id="roundTripBadge"
+                      >Menunggu</span
+                    >
+                  </div>
+
+                  <div class="result-section">
+                    <div class="label-row">
+                      <label>Hasil Plainteks</label>
+                      <button type="button" class="link-btn" id="copyPlainOutBtn">
+                        Salin
+                      </button>
+                    </div>
+                    <textarea
+                      id="plainOutput"
+                      class="control output mono"
+                      rows="3"
+                      readonly
+                    ></textarea>
+                  </div>
+
+                  <div class="hint mono mt-8 hidden" id="decCrtStrip"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step-by-Step Trace Blok #1 -->
+            <div class="box">
+              <div class="box-header">
+                <h2>Step-by-Step Trace Perhitungan Blok #1</h2>
+                <div class="btn-group" id="traceSourceSwitch">
+                  <button type="button" class="btn-seg active" data-trace="encrypt">
+                    Enkripsi (M₁^e mod n)
+                  </button>
+                  <button type="button" class="btn-seg" data-trace="decrypt">
+                    Dekripsi (C₁^d mod n)
+                  </button>
+                </div>
+              </div>
+              <div class="box-body">
+                <div class="formula-box mono" id="traceEquationBanner">
+                  Jalankan enkripsi atau dekripsi untuk melihat rincian Blok #1.
+                </div>
+
+                <div class="sub-section">
+                  <h3>1. Struktur Byte &amp; Padding Blok #1</h3>
+                  <div id="traceByteMap" class="byte-segments"></div>
+                  <div id="traceByteDetail" class="byte-info mono hidden"></div>
+                </div>
+
+                <div class="sub-section">
+                  <div class="label-row">
+                    <h3>2. Eksponensiasi Modular (Binary Square-and-Multiply)</h3>
+                    <span class="hint mono" id="stepperBitSummary"></span>
+                  </div>
+
+                  <div class="stepper-bar">
+                    <div class="btn-group">
+                      <button type="button" class="btn btn-sm" id="stepPrevBtn">
+                        &larr; Sebelumnya
+                      </button>
+                      <button type="button" class="btn btn-sm" id="stepNextBtn">
+                        Berikutnya &rarr;
+                      </button>
+                    </div>
+                    <div class="bit-list mono" id="bitRibbon"></div>
+                  </div>
+
+                  <div class="step-detail mono" id="activeStepCard"></div>
+
+                  <div class="label-row mt-12">
+                    <span class="hint mono" id="traceTableInfo"></span>
+                    <label class="check-label">
+                      <input type="checkbox" id="traceShowAllRows" />
+                      <span>Tampilkan semua baris bit</span>
+                    </label>
+                  </div>
+                  <div class="table-scroll">
+                    <table class="tbl mono" id="modPowTable">
+                      <thead>
+                        <tr>
+                          <th>Step</th>
+                          <th>Bit Pos</th>
+                          <th>Bit</th>
+                          <th>acc Sebelum</th>
+                          <th>Kuadrat (acc&sup2; mod n)</th>
+                          <th>Kali Basis</th>
+                          <th>acc Sesudah</th>
+                        </tr>
+                      </thead>
+                      <tbody></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="sub-section hidden" id="traceCrtBlock">
+                  <h3>3. Verifikasi Dekripsi CRT</h3>
+                  <div class="crt-list mono" id="traceCrtGrid"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== TAB 3: DIGITAL SIGNATURE ==================== -->
+          <section class="tab-panel" id="tab-signature">
+            <div class="grid-2 mb-16">
+              <div class="box">
+                <div class="box-header bg-lime">
+                  <h2>Penandatanganan (Sign dengan <em>d</em>)</h2>
+                  <select id="sigSchemeSelect" class="control control-sm">
+                    <option value="rsassa-pkcs1-v15">
+                      RSASSA-PKCS1-v1_5 (SHA-256)
+                    </option>
+                    <option value="hash-mod-n">SHA-256 mod n (Kunci Kecil)</option>
+                  </select>
+                </div>
+                <div class="box-body">
+                  <div class="form-group">
+                    <label for="sigMessageInput">Pesan / Dokumen</label>
+                    <textarea
+                      id="sigMessageInput"
+                      class="control mono"
+                      rows="3"
+                      spellcheck="false"
+                    >
+Praktikum Kriptografi RSA 2026</textarea
+                    >
+                  </div>
+
+                  <div class="digest-strip mono">
+                    <span>SHA-256(M):</span>
+                    <strong id="liveSigDigest">—</strong>
+                  </div>
+
+                  <div id="sigSignError" class="msg msg-error hidden"></div>
+
+                  <div class="actions">
+                    <button type="button" class="btn btn-primary" id="signBtn">
+                      Buat Signature
+                    </button>
+                    <button type="button" class="btn" id="sendSigToVerifyBtn">
+                      Kirim ke Verifikasi &rarr;
+                    </button>
+                  </div>
+
+                  <div class="result-section">
+                    <div class="label-row">
+                      <label
+                        >Tanda Tangan <code>s = EM<sup>d</sup> mod n</code></label
+                      >
+                      <div class="inline-tools">
+                        <div class="btn-group" id="sigOutFmtSwitch">
+                          <button
+                            type="button"
+                            class="btn-seg active"
+                            data-fmt="hex"
+                          >
+                            Hex
+                          </button>
+                          <button type="button" class="btn-seg" data-fmt="base64">
+                            Base64
+                          </button>
+                        </div>
+                        <button type="button" class="link-btn" id="copySigBtn">
+                          Salin
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      id="sigOutput"
+                      class="control output mono"
+                      rows="3"
+                      readonly
+                    ></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div class="box">
+                <div class="box-header bg-pink">
+                  <h2>Verifikasi (Verify dengan <em>e</em>)</h2>
+                  <span class="status-pill mono" id="verifyStamp">MENUNGGU</span>
+                </div>
+                <div class="box-body">
+                  <div class="form-group">
+                    <div class="label-row">
+                      <label for="verMessageInput">Pesan Diterima</label>
+                      <button
+                        type="button"
+                        class="link-btn danger"
+                        id="tamperMsgBtn"
+                      >
+                        Ubah 1 Karakter (Tamper)
+                      </button>
+                    </div>
+                    <textarea
+                      id="verMessageInput"
+                      class="control mono"
+                      rows="2"
+                      spellcheck="false"
+                    ></textarea>
+                  </div>
+
+                  <div class="form-group">
+                    <div class="label-row">
+                      <label for="verSigInput">Tanda Tangan Masuk</label>
+                      <div class="btn-group" id="verInFmtSwitch">
+                        <button type="button" class="btn-seg active" data-fmt="hex">
+                          Hex
+                        </button>
+                        <button type="button" class="btn-seg" data-fmt="base64">
+                          Base64
+                        </button>
+                      </div>
+                    </div>
+                    <textarea
+                      id="verSigInput"
+                      class="control mono"
+                      rows="3"
+                      spellcheck="false"
+                    ></textarea>
+                  </div>
+
+                  <div class="actions">
+                    <button type="button" class="btn btn-primary" id="verifyBtn">
+                      Verifikasi
+                    </button>
+                    <button type="button" class="btn" id="restoreTamperBtn">
+                      Reset Pesan Asli
+                    </button>
+                  </div>
+
+                  <div id="verifyResultBox" class="verify-panel hidden">
+                    <div id="verifyReasonText" class="verify-msg"></div>
+                    <div class="mono small mt-8">
+                      <div>
+                        <strong>Digest Pesan (H(M')):</strong>
+                        <span id="verExpectedDigest">—</span>
+                      </div>
+                      <div class="mt-4">
+                        <strong>Hasil s<sup>e</sup> mod n:</strong>
+                        <span id="verRecoveredDigest">—</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="box">
+              <div class="box-header">
+                <h2>Struktur Blok EMSA-PKCS1-v1_5 / Digest</h2>
+              </div>
+              <div class="box-body">
+                <div id="sigByteMap" class="byte-segments"></div>
+                <div id="sigByteDetail" class="byte-info mono hidden"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== TAB 4: TEST VECTOR & UJI KEAMANAN ==================== -->
+          <section class="tab-panel" id="tab-vectors">
+            <div class="box mb-16">
+              <div class="box-header bg-lime">
+                <div>
+                  <h2>Verifikasi Test Vector Standar</h2>
+                  <span class="hint" id="tvScoreSub"
+                    >Kesesuaian keluaran program terhadap referensi akademik &amp;
+                    RFC 8017</span
+                  >
+                </div>
+                <div class="inline-tools">
+                  <strong class="mono" id="tvScoreBig">— / —</strong>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    id="runAllVectorsBtn"
+                  >
+                    Jalankan Ulang
+                  </button>
+                </div>
+              </div>
+              <div class="box-body">
+                <div class="vector-grid" id="vectorList"></div>
+              </div>
+            </div>
+
+            <!-- Custom Test Vector -->
+            <div class="box mb-16">
+              <div class="box-header">
+                <h2>Penguji Test Vector Kustom (Panduan Project Bagian 4)</h2>
+              </div>
+              <div class="box-body">
+                <div class="row-3">
+                  <div class="form-group">
+                    <label for="cvP">Prima p</label>
+                    <input type="text" id="cvP" class="control mono" value="61" />
+                  </div>
+                  <div class="form-group">
+                    <label for="cvQ">Prima q</label>
+                    <input type="text" id="cvQ" class="control mono" value="53" />
+                  </div>
+                  <div class="form-group">
+                    <label for="cvE">Eksponen e</label>
+                    <input type="text" id="cvE" class="control mono" value="17" />
+                  </div>
+                </div>
+                <div class="row-3">
+                  <div class="form-group">
+                    <label for="cvMode">Mode</label>
+                    <select id="cvMode" class="control">
+                      <option value="textbook-int" selected>
+                        Textbook Integer
+                      </option>
+                      <option value="textbook-utf8">Textbook UTF-8</option>
+                      <option value="pkcs1-v15">PKCS#1 v1.5</option>
+                      <option value="oaep-sha256">OAEP SHA-256</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="cvPlaintext">Plainteks</label>
+                    <input
+                      type="text"
+                      id="cvPlaintext"
+                      class="control mono"
+                      value="65"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="cvExpected">Cipherteks Ekspektasi</label>
+                    <input
+                      type="text"
+                      id="cvExpected"
+                      class="control mono"
+                      value="2790"
+                    />
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="form-group">
+                    <label for="cvFormat">Format Perbandingan</label>
+                    <select id="cvFormat" class="control">
+                      <option value="decimal" selected>Desimal</option>
+                      <option value="hex">Heksadesimal</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="cvDetParam"
+                      >PS / Seed Hex (opsional untuk PKCS#1 / OAEP)</label
+                    >
+                    <input type="text" id="cvDetParam" class="control mono" />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  id="runCustomVectorBtn"
+                >
+                  Cek Test Vector
+                </button>
+                <div id="customVectorResult" class="mt-12 hidden"></div>
+              </div>
+            </div>
+
+            <!-- Uji Keamanan -->
+            <div class="grid-3">
+              <div class="box">
+                <div class="box-header bg-pink"><h2>Uji 1: Faktorisasi n Lemah</h2></div>
+                <div class="box-body">
+                  <p class="hint">
+                    Modulus kecil atau prima berdekatan (|p-q| kecil) rentan
+                    difaktorkan dengan Fermat / Trial Division.
+                  </p>
+                  <div class="preset-row">
+                    <button
+                      type="button"
+                      class="btn btn-xs"
+                      data-attack-n="3233"
+                      data-attack-e="17"
+                    >
+                      n=3233
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-xs"
+                      data-attack-n="1000036000099"
+                      data-attack-e="65537"
+                    >
+                      Fermat
+                    </button>
+                    <button type="button" class="btn btn-xs" data-attack-n="active">
+                      n Aktif
+                    </button>
+                  </div>
+                  <div class="form-group">
+                    <label for="atkNInput">Modulus n</label>
+                    <input
+                      type="text"
+                      id="atkNInput"
+                      class="control mono"
+                      value="1000036000099"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="atkEInput">Eksponen e</label>
+                    <input
+                      type="text"
+                      id="atkEInput"
+                      class="control mono"
+                      value="65537"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-full"
+                    id="runFactorBtn"
+                  >
+                    Faktorkan n
+                  </button>
+                  <div id="factorResultBox" class="lab-out hidden"></div>
+                </div>
+              </div>
+
+              <div class="box">
+                <div class="box-header bg-lime"><h2>Uji 2: Malleability Textbook</h2></div>
+                <div class="box-body">
+                  <p class="hint">
+                    Tanpa padding acak,
+                    <code>E(m₁)&middot;E(m₂) mod n = E(m₁&middot;m₂)</code> sehingga
+                    cipherteks bisa dimanipulasi.
+                  </p>
+                  <div class="row-2">
+                    <div class="form-group">
+                      <label for="malM1">m₁</label>
+                      <input
+                        type="number"
+                        id="malM1"
+                        class="control mono"
+                        value="12"
+                        min="2"
+                      />
+                    </div>
+                    <div class="form-group">
+                      <label for="malM2">m₂</label>
+                      <input
+                        type="number"
+                        id="malM2"
+                        class="control mono"
+                        value="5"
+                        min="2"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-full"
+                    id="runMalleabilityBtn"
+                  >
+                    Uji Malleability vs OAEP
+                  </button>
+                  <div id="malleabilityResultBox" class="lab-out hidden"></div>
+                </div>
+              </div>
+
+              <div class="box">
+                <div class="box-header bg-purple"><h2>Uji 3: Akar Kubik (e = 3)</h2></div>
+                <div class="box-body">
+                  <p class="hint">
+                    Jika <code>e = 3</code> dan <code>m³ &lt; n</code> tanpa
+                    padding, plainteks pulih dengan
+                    <code>&sup3;&radic;c</code> tanpa kunci privat.
+                  </p>
+                  <div class="form-group">
+                    <label for="cubeMsgInput">Pesan m</label>
+                    <input
+                      type="text"
+                      id="cubeMsgInput"
+                      class="control mono"
+                      value="202605"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-full"
+                    id="runCubeRootBtn"
+                  >
+                    Hitung &sup3;&radic;c Tanpa d
+                  </button>
+                  <div id="cubeRootResultBox" class="lab-out hidden"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== TAB 5: PANDUAN PENGGUNAAN ==================== -->
+          <section class="tab-panel" id="tab-guide">
+            <div class="box mb-16">
+              <div class="box-header bg-lime">
+                <div>
+                  <h2>Panduan Penggunaan Aplikasi RSA Crypto Lab</h2>
+                  <span class="hint">Alur praktikum langkah demi langkah dari pembangkitan kunci hingga pengujian keamanan</span>
+                </div>
+                <span class="tag">Dokumentasi Praktikum</span>
+              </div>
+              <div class="box-body">
+                <div class="guide-banner">
+                  <strong>Alur Kerja Singkat:</strong>
+                  <span>1. Siapkan Kunci (Tab 1) &rarr; 2. Enkripsi / Dekripsi &amp; Lihat Trace (Tab 2) &rarr; 3. Tanda Tangan Digital (Tab 3) &rarr; 4. Validasi Test Vector &amp; Uji Serangan (Tab 4).</span>
+                </div>
+
+                <div class="guide-grid mt-12">
+                  <!-- Step 1 -->
+                  <div class="guide-card">
+                    <div class="guide-card-head bg-lime">
+                      <span class="guide-step-badge">LANGKAH 01</span>
+                      <h3>Pembangkitan Kunci RSA</h3>
+                    </div>
+                    <div class="guide-card-body">
+                      <p>Menentukan pasangan kunci publik <code>(n, e)</code> dan kunci privat <code>(n, d)</code> yang aktif di seluruh aplikasi.</p>
+                      <ul class="guide-list">
+                        <li><strong>Generate Otomatis:</strong> Pilih ukuran bit (<em>16-bit</em> s.d. <em>1024-bit</em>) dan eksponen <code>e</code>, lalu klik <strong>Generate Kunci</strong>.</li>
+                        <li><strong>Input Manual / Preset:</strong> Gunakan preset cepat seperti <code>Klasik (61, 53, 17)</code> untuk angka kecil yang mudah dihitung manual, atau <code>RFC 1024-bit</code> untuk mode padding standar.</li>
+                        <li><strong>Cek Trace EEA:</strong> Tabel <em>Extended Euclidean Algorithm</em> menampilkan proses pencarian invers modular <code>d = e<sup>-1</sup> mod &phi;(n)</code> beserta parameter CRT.</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <!-- Step 2 -->
+                  <div class="guide-card">
+                    <div class="guide-card-head bg-pink">
+                      <span class="guide-step-badge">LANGKAH 02</span>
+                      <h3>Enkripsi, Dekripsi &amp; Trace</h3>
+                    </div>
+                    <div class="guide-card-body">
+                      <p>Mengamankan pesan dengan kunci publik dan memulihkannya menggunakan kunci privat.</p>
+                      <ul class="guide-list">
+                        <li><strong>Pilih Mode Padding:</strong>
+                          <br>&bull; <em>Textbook Integer/UTF-8:</em> Cocok untuk kunci kecil (misal <code>p=61, q=53</code>).
+                          <br>&bull; <em>PKCS#1 v1.5 / OAEP SHA-256:</em> Wajib menggunakan ukuran kunci minimal <strong>256-bit</strong> (PKCS#1) atau <strong>1024-bit</strong> (OAEP).</li>
+                        <li><strong>Alur Uji:</strong> Masukkan plainteks &rarr; klik <strong>Enkripsi</strong> &rarr; klik <strong>Salin ke Dekripsi &rarr;</strong> &rarr; klik <strong>Dekripsi</strong> untuk memverifikasi kecocokan <em>round-trip</em>.</li>
+                        <li><strong>Step-by-Step Trace:</strong> Gunakan tombol <em>Sebelumnya / Berikutnya</em> pada bagian <em>Square-and-Multiply</em> untuk memeriksa perpangkatan modular per bit.</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <!-- Step 3 -->
+                  <div class="guide-card">
+                    <div class="guide-card-head bg-purple text-white">
+                      <span class="guide-step-badge dark">LANGKAH 03</span>
+                      <h3>Digital Signature (Tanda Tangan)</h3>
+                    </div>
+                    <div class="guide-card-body">
+                      <p>Membuktikan keaslian dan integritas pesan menggunakan hash <strong>SHA-256</strong>.</p>
+                      <ul class="guide-list">
+                        <li><strong>Buat Signature:</strong> Ketik pesan pada kolom dokumen, pilih skema (<code>RSASSA-PKCS1-v1_5</code> untuk kunci &ge; 512-bit atau <code>SHA-256 mod n</code> untuk kunci kecil), lalu klik <strong>Buat Signature</strong>.</li>
+                        <li><strong>Verifikasi &amp; Simulasi Tamper:</strong> Klik <strong>Kirim ke Verifikasi &rarr;</strong> lalu tekan <strong>Verifikasi</strong> (status harus <code>VALID</code>).</li>
+                        <li><strong>Uji Integritas:</strong> Klik <strong>Ubah 1 Karakter (Tamper)</strong> lalu verifikasi ulang untuk melihat bagaimana perubahan 1 bit langsung menggagalkan tanda tangan.</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  <!-- Step 4 -->
+                  <div class="guide-card">
+                    <div class="guide-card-head bg-lime">
+                      <span class="guide-step-badge">LANGKAH 04</span>
+                      <h3>Test Vector &amp; Uji Keamanan</h3>
+                    </div>
+                    <div class="guide-card-body">
+                      <p>Menguji akurasi algoritma terhadap standar referensi serta mengeksplorasi celah keamanan RSA.</p>
+                      <ul class="guide-list">
+                        <li><strong>Test Vector Standar &amp; Kustom:</strong> Periksa kecocokan hasil program dengan referensi buku teks (Stallings, klasik <code>m=65 &rarr; c=2790</code>) maupun input uji Anda sendiri.</li>
+                        <li><strong>Uji 1 (Faktorisasi n):</strong> Simulasi serangan Fermat &amp; Trial Division pada modulus kecil atau prima berdekatan.</li>
+                        <li><strong>Uji 2 &amp; 3 (Malleability &amp; e=3):</strong> Membuktikan mengapa RSA tanpa padding acak rentan dimanipulasi (<code>E(m₁)&middot;E(m₂)</code>) atau diakar-kubikkan langsung.</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Cheat Sheet Table -->
+                <div class="sub-section">
+                  <h3>Tabel Referensi Ukuran Kunci &amp; Mode yang Didukung</h3>
+                  <div class="table-scroll">
+                    <table class="tbl mono">
+                      <thead>
+                        <tr>
+                          <th>Ukuran Kunci</th>
+                          <th>Textbook Int / UTF-8</th>
+                          <th>PKCS#1 v1.5</th>
+                          <th>OAEP SHA-256</th>
+                          <th>RSASSA-PKCS1-v1_5</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td><strong>16 – 64 bit</strong> (Contoh: 61, 53)</td>
+                          <td>Didukung</td>
+                          <td>Tidak cukup byte</td>
+                          <td>Tidak cukup byte</td>
+                          <td>Gunakan mode <em>SHA-256 mod n</em></td>
+                        </tr>
+                        <tr>
+                          <td><strong>256 bit</strong> (32 byte)</td>
+                          <td>Didukung</td>
+                          <td>Didukung (maks 21B)</td>
+                          <td>Tidak cukup byte (min 66B)</td>
+                          <td>Gunakan mode <em>SHA-256 mod n</em></td>
+                        </tr>
+                        <tr>
+                          <td><strong>512 bit</strong> (64 byte)</td>
+                          <td>Didukung</td>
+                          <td>Didukung (maks 53B)</td>
+                          <td>Tidak cukup byte (min 66B)</td>
+                          <td>Didukung penuh</td>
+                        </tr>
+                        <tr class="active-row">
+                          <td><strong>1024 bit</strong> (128 byte - Rekomendasi)</td>
+                          <td>Didukung</td>
+                          <td>Didukung (maks 117B)</td>
+                          <td>Didukung (maks 62B)</td>
+                          <td>Didukung penuh</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script src="js/crypto-math.js"></script>
+    <script src="js/sha256.js"></script>
+    <script src="js/rsa-core.js"></script>
+    <script src="js/test-vectors.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        var quickGuideBtn = document.getElementById("quickGuideBtn");
+        if (quickGuideBtn) {
+          quickGuideBtn.addEventListener("click", function () {
+            var guideTab = document.querySelector('.tab[data-tab="guide"]');
+            if (guideTab) guideTab.click();
+          });
+        }
+      });
+    </script>
+  </body>
+</html>
